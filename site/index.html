@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>로또 추첨기</title>
+  <meta name="description" content="로또 6/45 번호 추첨, 당첨번호 분석, 내 기록 자동 채점">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#EEF1F5">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="로또 추첨기">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main>
+    <p id="fatal" class="card warn" hidden></p>
+
+    <!-- 번호 뽑기 -->
+    <section id="page-draw" class="page" aria-label="번호 뽑기">
+      <div id="notice" class="card notice" hidden>
+        <p id="noticeText"></p>
+        <div class="row-buttons">
+          <button type="button" class="btn" id="noticeOpen">내 기록 보기</button>
+          <button type="button" class="btn" id="noticeClose">닫기</button>
+        </div>
+      </div>
+      <div id="install" class="card" hidden>
+        <p id="installText"></p>
+        <div class="row-buttons">
+          <a class="btn" id="installLink" hidden>다른 브라우저로 열기</a>
+          <button type="button" class="btn" id="installButton" hidden>앱으로 설치</button>
+          <button type="button" class="btn" id="installClose">닫기</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="head"><h1 id="resultHead">뽑은 번호</h1><button type="button" class="btn small" id="uncheck" hidden>돌아가기</button></div>
+        <p id="resultEmpty" class="note">아래 ‘번호 뽑기’를 누르면 여기에 번호가 나와요.</p>
+        <ol id="games" class="games"></ol>
+        <div class="row-buttons" id="resultButtons" hidden>
+          <button type="button" class="btn" id="saveButton">저장</button>
+          <button type="button" class="btn" id="slipButton">용지 보기</button>
+          <button type="button" class="btn" id="shareButton">복사</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="two">
+          <div><span class="note">1등 확률</span><strong class="figure" id="jackpot">–</strong></div>
+          <div><span class="note">하나라도 5등 이상</span><strong class="figure" id="anyPrize">–</strong></div>
+        </div>
+        <p class="note" id="oddsNote"></p>
+      </div>
+
+      <div class="card">
+        <h2>게임 설정</h2>
+        <fieldset>
+          <legend>게임 수</legend>
+          <div class="segments five">
+            <label><input type="radio" name="games" value="1"><span>1</span></label>
+            <label><input type="radio" name="games" value="2"><span>2</span></label>
+            <label><input type="radio" name="games" value="3"><span>3</span></label>
+            <label><input type="radio" name="games" value="4"><span>4</span></label>
+            <label><input type="radio" name="games" value="5"><span>5</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>게임끼리 번호 겹침</legend>
+          <div class="segments overlap">
+            <label><input type="radio" name="overlap" value="none"><span>완전<br>비겹침</span></label>
+            <label><input type="radio" name="overlap" value="mine"><span>A게임과만<br>비겹침</span></label>
+            <label><input type="radio" name="overlap" value="random"><span>완전<br>랜덤</span></label>
+          </div>
+          <p class="note" id="overlapNote"></p>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="useLow"><span>최근 50회 저출현 번호 섞기<small id="lowNote"></small></span></label>
+        <details id="filters">
+          <summary><span id="filterSummary">고급 필터</span></summary>
+          <label class="check"><input type="checkbox" id="skipPast"><span>역대 1등 번호와 똑같은 조합 제외</span></label>
+          <label class="check"><input type="checkbox" id="noExtreme"><span>극단적 쏠림 제외<small>홀수만·짝수만, 총합 100~175 밖, 3연번 이상</small></span></label>
+          <label class="check"><input type="checkbox" id="noPopular"><span>인기 패턴 피하기<small>6개 모두 31 이하, 같은 간격으로 4개 이상 이어진 번호</small></span></label>
+          <p class="note">새로 뽑는 게임에만 적용돼요. 1등 확률은 그대로이고, 인기 패턴을 피해 당첨금이 커지는 효과는 과거 기록에서 뚜렷하게 확인되지 않았어요.</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>내 번호</h2>
+        <label class="check"><input type="checkbox" id="includeMine"><span>내 번호 포함해서 뽑기<small id="mineNote"></small></span></label>
+        <div id="mineRows"></div>
+        <button type="button" class="btn wide" id="addMine">내 번호 등록</button>
+      </div>
+
+      <div class="card">
+        <div class="head"><h2>고정·제외 번호</h2><button type="button" class="btn small" id="resetPicks">모두 풀기</button></div>
+        <p class="note">한 번 누르면 고정, 두 번 누르면 제외, 세 번 누르면 풀려요.</p>
+        <div id="pickGrid" class="pad"></div>
+        <p class="note strong" id="pickNote"></p>
+      </div>
+
+      <div class="card">
+        <h2>지난 회차와 맞춰 보기</h2>
+        <div class="inline">
+          <select id="checkRound" aria-label="맞춰 볼 회차"></select>
+          <button type="button" class="btn" id="checkButton">맞춰 보기</button>
+        </div>
+        <p class="note">지금 화면에 있는 번호를 고른 회차의 당첨번호와 비교해요.</p>
+      </div>
+    </section>
+
+    <!-- 조작 분석 -->
+    <section id="page-analysis" class="page" aria-label="조작 분석" hidden>
+      <div class="segments three" role="radiogroup" aria-label="분석할 회차">
+        <label><input type="radio" name="range" value="50"><span>최근 50회</span></label>
+        <label><input type="radio" name="range" value="100" checked><span>최근 100회</span></label>
+        <label><input type="radio" name="range" value="0"><span>전체 회차</span></label>
+      </div>
+      <div class="card" aria-live="polite">
+        <h1 id="verdict"></h1>
+        <p class="note" id="verdictNote"></p>
+      </div>
+      <div class="card">
+        <div class="head"><h2 id="chartHead">번호별 나온 횟수</h2><button type="button" class="btn small" id="tableButton">표로 보기</button></div>
+        <p class="note">막대를 누르면 고정 → 제외 → 해제로 바뀌고 ‘번호 뽑기’에 바로 반영돼요.</p>
+        <p class="note strong" id="chartPick" aria-live="polite"></p>
+        <div id="chart"></div>
+        <div id="chartTable" class="count-table" hidden></div>
+        <p class="note" id="chartNote"></p>
+      </div>
+      <div class="card">
+        <h2>다섯 가지 검사</h2>
+        <p class="note">오른쪽은 공정한 추첨에서도 이만큼 치우칠 확률이에요. 1% 미만이면 의심할 만해요.</p>
+        <ul id="findings" class="findings"></ul>
+      </div>
+      <div class="card">
+        <div class="head"><h2>최근 당첨번호</h2><button type="button" class="btn small" id="refreshButton">지금 확인</button></div>
+        <p class="note" id="dataNote" aria-live="polite"></p>
+        <ul id="recent" class="recent"></ul>
+        <button type="button" class="btn wide" id="moreRecent">더 보기</button>
+      </div>
+    </section>
+
+    <!-- 내 기록 -->
+    <section id="page-records" class="page" aria-label="내 기록" hidden>
+      <div class="card">
+        <h1>누적 결과</h1>
+        <span class="note">회수율</span>
+        <strong class="hero" id="rate">–</strong>
+        <dl id="ledger" class="pairs"></dl>
+        <ul id="ranks" class="ranks"></ul>
+        <p class="note" id="ledgerNote"></p>
+      </div>
+      <div id="records"></div>
+      <button type="button" class="btn wide" id="moreRecords" hidden>이전 기록 더 보기</button>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="updateBar" class="toast show" hidden>새 버전이 있어요. <button type="button" id="updateButton">새로고침</button></div>
+
+  <footer class="dock">
+    <button type="button" id="drawButton" class="primary" disabled>번호 뽑기</button>
+    <nav aria-label="화면">
+      <button type="button" data-page="draw" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="5"/><circle cx="16.5" cy="15.5" r="4.5"/></svg>번호 뽑기</button>
+      <button type="button" data-page="analysis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>조작 분석</button>
+      <button type="button" data-page="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8.5h6M9 12.5h6"/></svg>내 기록</button>
+    </nav>
+  </footer>
+
+  <dialog id="lineDialog" aria-labelledby="lineTitle">
+    <h2 id="lineTitle">내 번호 등록</h2>
+    <p class="note" id="lineCount" aria-live="polite"></p>
+    <div id="linePad" class="pad"></div>
+    <div class="row-buttons">
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="button" class="btn solid" id="lineSave">저장</button>
+    </div>
+  </dialog>
+
+  <dialog id="slipDialog" aria-labelledby="slipTitle">
+    <div class="head"><h2 id="slipTitle">용지 보기</h2><button type="button" class="btn small" data-close>닫기</button></div>
+    <div class="segments slip-tabs" id="slipTabs" role="radiogroup" aria-label="볼 게임"></div>
+    <div id="slipBody"></div>
+    <p class="note">실제 용지처럼 한 줄에 7칸이에요. 색칠된 칸과 같은 자리에 표시하세요.</p>
+  </dialog>
+
+  <dialog id="relaxDialog" aria-labelledby="relaxTitle">
+    <h2 id="relaxTitle">조건이 서로 부딪혀요</h2>
+    <p id="relaxWhy"></p>
+    <p class="note" id="relaxHint">아래 중 하나를 누르면 조건을 바꾸고 바로 다시 뽑아요.</p>
+    <div id="relaxList" class="stack"></div>
+    <button type="button" class="btn wide" data-close>그대로 두기</button>
+  </dialog>
+
+  <dialog id="confirmDialog" aria-labelledby="confirmText">
+    <p id="confirmText"></p>
+    <div class="row-buttons">
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="button" class="btn danger" id="confirmYes">지우기</button>
+    </div>
+  </dialog>
+
+  <noscript><p class="card">이 앱을 쓰려면 브라우저의 자바스크립트를 켜 주세요.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
