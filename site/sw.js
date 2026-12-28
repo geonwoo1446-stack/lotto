@@ -6,7 +6,7 @@ const DATA = 'lotto-data';
 const DATA_URL = './lotto_data.json';
 const FILES = [
   './', './css/style.css', './manifest.json',
-  './js/app.js', './js/core.js', './js/data.js', './js/analysis.js', './js/store.js', './js/worker.js',
+  './js/app.js', './js/core.js', './js/data.js', './js/store.js', './js/worker.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
 ];
 

@@ -1,15 +1,13 @@
-// 화면. 계산은 core·analysis, 저장은 store, 회차는 data가 맡는다.
+// 화면. 계산은 core, 저장은 store, 회차는 data가 맡는다.
 import {
   PICK, TOTAL, DrawError, draw, reroll, relaxations, summarize, countAnyPrize, disjointPercent, rankOf, ticketKey,
 } from './core.js';
-import { SUSPICIOUS, lowNumbers, frequency } from './analysis.js';
-import { parseData, purchaseRound, drawDate, shortDate, kstStamp, nextResultAt, prizesReady } from './data.js';
+import { parseData, lowNumbers, purchaseRound, drawDate, shortDate, kstStamp, nextResultAt, prizesReady } from './data.js';
 import * as store from './store.js';
 
 const LOW_WINDOW = 50;
 const LOW_COUNT = 10;
 const SAMPLES = 200; // 평균 확률을 낼 때 뽑아 보는 횟수
-const SIMULATIONS = 2000; // 조작 분석에서 흉내 내는 공정한 추첨 횟수
 const CHECK_EVERY = 5 * 60000;
 const SEEN = 'lotto.seen.v1'; // 결과를 알려 준 마지막 회차
 
@@ -130,7 +128,6 @@ function cycle(n) {
 
 const pickState = (n) => (settings.fixed.includes(n) ? 'fix' : settings.excluded.includes(n) ? 'out' : '');
 const pickWord = { fix: ' 고정', out: ' 제외', '': '' };
-const pickSummary = () => `고정 ${settings.fixed.join(' ') || '없음'} · 제외 ${settings.excluded.join(' ') || '없음'}`;
 
 function showSettings() {
   const mine = activeMine();
@@ -162,8 +159,7 @@ function showSettings() {
     b.className = pickState(i + 1);
     b.setAttribute('aria-label', `${i + 1}${pickWord[pickState(i + 1)]}`);
   });
-  $('pickNote').textContent = pickSummary();
-  showPicksOnChart();
+  $('pickNote').textContent = `고정 ${settings.fixed.join(' ') || '없음'} · 제외 ${settings.excluded.join(' ') || '없음'}`;
 }
 
 // ---- 내 번호 등록 창
@@ -392,91 +388,6 @@ function showSlip() {
     h('div', { className: 'cells' }, Array.from({ length: 45 }, (_, k) => h('span', { className: tickets[i].includes(k + 1) ? 'on' : '' }, String(k + 1)))))));
 }
 
-// ---- 조작 분석
-
-let range = 100;
-let analysisTurn = 0;
-let report = null;
-let asTable = false;
-let recentShown = 10;
-const reports = new Map();
-
-async function showAnalysis() {
-  const turn = ++analysisTurn;
-  const key = `${range}|${draws.length}`;
-  const slice = range ? draws.slice(-range) : draws;
-  report = { freq: frequency(slice), draws: slice.length };
-  showChart();
-  if (!reports.has(key)) {
-    $('verdict').textContent = '공정한 추첨과 비교하는 중…';
-    $('verdictNote').textContent = '';
-    $('findings').replaceChildren();
-    try {
-      reports.set(key, await compute('analyze', { draws, recent: range, sims: SIMULATIONS }));
-    } catch (e) {
-      if (turn === analysisTurn) $('verdict').textContent = `분석하지 못했어요. ${e.message}`;
-      return;
-    }
-  }
-  if (turn !== analysisTurn) return;
-  const r = reports.get(key);
-  $('verdict').textContent = r.suspicious ? '우연으로는 드문 치우침이 있어요.' : '조작을 의심할 만한 치우침은 없어요.';
-  $('verdictNote').textContent = r.suspicious
-    ? '아래에서 1% 미만인 항목이에요. 공정한 추첨에서도 가끔은 이런 결과가 나오므로, 이것만으로 조작이라고 할 수는 없어요.'
-    : '공정한 추첨에서도 흔히 나오는 정도예요. 다만 번호에 흔적이 남지 않는 방식까지 없다고 증명하는 건 아니에요.';
-  $('findings').replaceChildren(...r.findings.map((f) => h('li', {},
-    h('div', {}, f.question, h('small', {}, f.detail)),
-    h('strong', { className: f.p < SUSPICIOUS ? 'hit' : '' }, f.p < 0.001 ? '0.1% 미만' : percent(100 * f.p, f.p < 0.1 ? 1 : 0)))));
-}
-
-const PLOT = 92; // 막대가 그려지는 높이(px). 아래 20px은 번호.
-function showChart() {
-  const { freq, draws: n } = report;
-  const mean = (n * 6) / 45;
-  const sd = Math.sqrt(n * (6 / 45) * (39 / 45));
-  const [lo, hi] = [Math.max(0, mean - 1.96 * sd), mean + 1.96 * sd];
-  const max = Math.max(...freq.slice(1), hi) * 1.04;
-  const y = (v) => (PLOT * v) / max;
-  $('chartHead').textContent = `번호별 나온 횟수 (${n.toLocaleString('ko-KR')}회)`;
-  $('chartNote').textContent = `점선은 평균 ${mean.toFixed(1)}회, 회색 띠는 공정한 추첨에서 번호 대부분(약 95%)이 들어오는 범위예요. 45개 중 두어 개는 벗어나는 게 정상이에요.`;
-  $('chart').replaceChildren(...[0, 15, 30].map((from) => h('div', { className: 'chart-row' },
-    h('div', { className: 'band', style: `bottom:${20 + y(lo)}px;height:${y(hi) - y(lo)}px` }),
-    h('div', { className: 'base' }),
-    Array.from({ length: 15 }, (_, k) => {
-      const v = from + k + 1;
-      return h('button', { type: 'button', 'data-n': v, onclick: () => { cycle(v); tellPick(v); } },
-        h('i', { style: `height:${y(freq[v])}px` }), h('b', {}, String(v)));
-    }),
-    h('div', { className: 'mean', style: `bottom:${20 + y(mean)}px` }))));
-  $('chart').hidden = asTable;
-  $('chartTable').hidden = !asTable;
-  $('tableButton').textContent = asTable ? '그래프로 보기' : '표로 보기';
-  showPicksOnChart();
-}
-
-function tellPick(v) {
-  const state = pickWord[pickState(v)] || ' 해제';
-  $('chartPick').textContent = `${v}번(${report.freq[v]}회)${state} · ${pickSummary()}`;
-}
-
-function showPicksOnChart() {
-  $('chartPick').textContent = pickSummary();
-  if (!report) return;
-  document.querySelectorAll('#chart button').forEach((b) => {
-    const n = Number(b.dataset.n);
-    b.className = pickState(n);
-    b.setAttribute('aria-label', `${n}번 ${report.freq[n]}회${pickWord[pickState(n)]}`);
-  });
-  $('chartTable').replaceChildren(...Array.from({ length: 45 }, (_, i) => h('span', {}, `${i + 1}번 ${report.freq[i + 1]}회${pickWord[pickState(i + 1)]}`)));
-}
-
-function showRecent() {
-  $('recent').replaceChildren(...draws.slice(-recentShown).reverse().map((d) => h('li', {},
-    h('span', { className: 'no' }, `${d.no}회`),
-    h('div', { className: 'balls' }, d.nums.map((n) => ball(n)), h('span', { className: 'plus' }, '+'), ball(d.bonus)))));
-  $('moreRecent').hidden = recentShown >= draws.length;
-}
-
 // ---- 내 기록
 
 let roundsShown = 10;
@@ -553,16 +464,20 @@ function useData(next) {
   low = lowNumbers(draws, LOW_WINDOW, LOW_COUNT);
   past = new Set(draws.map((d) => ticketKey(d.nums)));
   const last = draws[draws.length - 1];
-  $('dataNote').textContent = `${last.no}회(${shortDate(drawDate(last.no))})까지 있어요. 토요일 밤에 자동으로 갱신돼요. 출처: 동행복권`;
+  $('dataNote').textContent = `${last.no}회(${shortDate(drawDate(last.no))})까지 있어요. 새 회차는 토요일 밤부터 일요일 사이에 자동으로 올라와요. 출처: 동행복권`;
   const chosen = Number($('checkRound').value);
   $('checkRound').replaceChildren(...draws.map((d) => h('option', { value: d.no }, `${d.no}회 (${drawDate(d.no)})`)).reverse());
   if (chosen) $('checkRound').value = chosen;
+  showChosen();
   showSettings();
-  showRecent();
   showRecords();
-  if (page === 'analysis') showAnalysis();
-  else report = null;
   tellScore();
+}
+
+/** ‘맞춰 보기’에서 고른 회차의 당첨번호 */
+function showChosen() {
+  const d = drawOf(Number($('checkRound').value));
+  $('checkNumbers').replaceChildren(...d.nums.map((n) => ball(n)), h('span', { className: 'plus' }, '+'), ball(d.bonus));
 }
 
 /** 저장해 둔 회차의 결과가 새로 나왔으면 한 번만 알려 준다. */
@@ -626,11 +541,10 @@ const scrolls = {};
 function go(next) {
   scrolls[page] = scrollY;
   page = next;
-  for (const p of ['draw', 'analysis', 'records']) $(`page-${p}`).hidden = p !== next;
+  for (const p of ['draw', 'records']) $(`page-${p}`).hidden = p !== next;
   document.querySelectorAll('nav button').forEach((b) => (b.dataset.page === next ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('drawButton').hidden = next !== 'draw';
   document.body.classList.toggle('no-draw', next !== 'draw');
-  if (next === 'analysis' && draws.length) showAnalysis();
   scrollTo(0, scrolls[next] || 0);
 }
 
@@ -660,10 +574,8 @@ function wire() {
   $('uncheck').onclick = () => { checking = null; showResult(); };
   $('checkButton').onclick = () => { checking = drawOf(Number($('checkRound').value)); showResult(); scrollTo({ top: 0, behavior: 'smooth' }); };
 
-  document.querySelectorAll('input[name=range]').forEach((r) => r.addEventListener('change', () => { range = Number(r.value); showAnalysis(); }));
-  $('tableButton').onclick = () => { asTable = !asTable; showChart(); };
+  $('checkRound').onchange = showChosen;
   $('refreshButton').onclick = () => refresh(true);
-  $('moreRecent').onclick = () => { recentShown += 20; showRecent(); };
   $('moreRecords').onclick = () => { roundsShown += 10; showRecords(); };
 
   $('noticeOpen').onclick = () => { $('notice').hidden = true; go('records'); };
