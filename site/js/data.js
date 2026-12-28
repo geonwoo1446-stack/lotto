@@ -52,3 +52,15 @@ export function parseData(json) {
     return { no: r[0], nums, bonus, prizes: r.slice(8) };
   });
 }
+
+/** 최근 window회에서 가장 적게 나온 take개. 횟수가 같으면 더 오래 안 나온 번호가 먼저다. */
+export function lowNumbers(draws, window, take) {
+  const freq = new Array(46).fill(0);
+  const last = new Array(46).fill(0);
+  draws.slice(-window).forEach((d) => d.nums.forEach((n) => freq[n]++));
+  draws.forEach((d) => d.nums.forEach((n) => (last[n] = d.no)));
+  return Array.from({ length: 45 }, (_, i) => i + 1)
+    .sort((a, b) => freq[a] - freq[b] || last[a] - last[b] || a - b)
+    .slice(0, take)
+    .sort((a, b) => a - b);
+}
