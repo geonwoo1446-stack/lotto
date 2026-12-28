@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>로또 추첨기</title>
-  <meta name="description" content="로또 6/45 번호 추첨, 당첨번호 분석, 내 기록 자동 채점">
+  <meta name="description" content="로또 6/45 번호 추첨, 당첨번호 확인, 내 기록 자동 채점">
   <meta name="robots" content="noindex">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#EEF1F5">
@@ -105,44 +105,14 @@
       </div>
 
       <div class="card">
-        <h2>지난 회차와 맞춰 보기</h2>
+        <div class="head"><h2>지난 회차와 맞춰 보기</h2><button type="button" class="btn small" id="refreshButton">새 회차 확인</button></div>
         <div class="inline">
           <select id="checkRound" aria-label="맞춰 볼 회차"></select>
           <button type="button" class="btn" id="checkButton">맞춰 보기</button>
         </div>
-        <p class="note">지금 화면에 있는 번호를 고른 회차의 당첨번호와 비교해요.</p>
-      </div>
-    </section>
-
-    <!-- 조작 분석 -->
-    <section id="page-analysis" class="page" aria-label="조작 분석" hidden>
-      <div class="segments three" role="radiogroup" aria-label="분석할 회차">
-        <label><input type="radio" name="range" value="50"><span>최근 50회</span></label>
-        <label><input type="radio" name="range" value="100" checked><span>최근 100회</span></label>
-        <label><input type="radio" name="range" value="0"><span>전체 회차</span></label>
-      </div>
-      <div class="card" aria-live="polite">
-        <h1 id="verdict"></h1>
-        <p class="note" id="verdictNote"></p>
-      </div>
-      <div class="card">
-        <div class="head"><h2 id="chartHead">번호별 나온 횟수</h2><button type="button" class="btn small" id="tableButton">표로 보기</button></div>
-        <p class="note">막대를 누르면 고정 → 제외 → 해제로 바뀌고 ‘번호 뽑기’에 바로 반영돼요.</p>
-        <p class="note strong" id="chartPick" aria-live="polite"></p>
-        <div id="chart"></div>
-        <div id="chartTable" class="count-table" hidden></div>
-        <p class="note" id="chartNote"></p>
-      </div>
-      <div class="card">
-        <h2>다섯 가지 검사</h2>
-        <p class="note">오른쪽은 공정한 추첨에서도 이만큼 치우칠 확률이에요. 1% 미만이면 의심할 만해요.</p>
-        <ul id="findings" class="findings"></ul>
-      </div>
-      <div class="card">
-        <div class="head"><h2>최근 당첨번호</h2><button type="button" class="btn small" id="refreshButton">지금 확인</button></div>
+        <div id="checkNumbers" class="balls small-balls" aria-label="고른 회차의 당첨번호"></div>
+        <p class="note">‘맞춰 보기’를 누르면 지금 화면에 있는 번호를 이 회차와 비교해요.</p>
         <p class="note" id="dataNote" aria-live="polite"></p>
-        <ul id="recent" class="recent"></ul>
-        <button type="button" class="btn wide" id="moreRecent">더 보기</button>
       </div>
     </section>
 
@@ -168,7 +138,6 @@
     <button type="button" id="drawButton" class="primary" disabled>번호 뽑기</button>
     <nav aria-label="화면">
       <button type="button" data-page="draw" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="5"/><circle cx="16.5" cy="15.5" r="4.5"/></svg>번호 뽑기</button>
-      <button type="button" data-page="analysis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>조작 분석</button>
       <button type="button" data-page="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8.5h6M9 12.5h6"/></svg>내 기록</button>
     </nav>
   </footer>
