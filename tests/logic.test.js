@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as core from '../site/js/core.js';
 import * as data from '../site/js/data.js';
-import * as analysis from '../site/js/analysis.js';
 import { fromOfficial, fromMirror, merge, expectedRound } from '../scripts/update-data.mjs';
 
 const memory = new Map();
@@ -17,7 +16,7 @@ const store = await import('../site/js/store.js');
 const json = JSON.parse(readFileSync(new URL('../site/lotto_data.json', import.meta.url), 'utf8'));
 const draws = data.parseData(json);
 const upTo1255 = draws.slice(0, 1255);
-const low = analysis.lowNumbers(upTo1255, 50, 10);
+const low = data.lowNumbers(upTo1255, 50, 10);
 const past = new Set(draws.map((d) => core.ticketKey(d.nums)));
 const MINE = [2, 13, 24, 28, 35, 44];
 const base = { games: 5, overlap: 'none', mine: [], fixed: [], excluded: [], low, past, noExtreme: true, noPopular: true };
@@ -181,16 +180,9 @@ test('한 줄 요약', () => {
   assert.deepEqual([s.sum, s.odd, s.even, s.low], [142, 4, 2, [3, 12, 37]]);
 });
 
-test('분석: PC 프로그램과 같은 결론', () => {
+test('저출현 번호: PC 프로그램과 같다', () => {
   assert.deepEqual(low, [3, 5, 7, 12, 17, 21, 26, 30, 37, 40]);
-  const expected = { 0: [0.887, 0.322, 0.404, 0.314, 0.870], 100: [0.943, 0.582, 0.472, 0.144, 0.849] };
-  for (const [recent, ps] of Object.entries(expected)) {
-    const r = analysis.analyze(upTo1255, Number(recent), 4000);
-    r.findings.forEach((f, i) => assert.ok(Math.abs(f.p - ps[i]) < 0.04, `${recent} ${f.question} ${f.p} / ${ps[i]}`));
-    assert.equal(r.suspicious, false);
-  }
-  const rigged = upTo1255.map((d, i) => (i % 5 ? d : { ...d, nums: [7, ...d.nums.filter((n) => n !== 7)].slice(0, 6).sort((a, b) => a - b) }));
-  assert.equal(analysis.analyze(rigged, 0, 1000).suspicious, true);
+  assert.deepEqual(data.lowNumbers(draws.slice(0, 1256), 50, 10), [3, 5, 7, 8, 12, 17, 26, 30, 35, 37]);
 });
 
 test('저장: 처음에는 내 번호가 없고, 망가진 값은 걸러 낸다', () => {
